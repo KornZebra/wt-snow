@@ -8,8 +8,8 @@ import struct
 import sys
 import zlib
 
-SRC = sys.argv[1]
-DST = sys.argv[2]
+SRC = ''        # set in main(); kept module-level so the helpers stay importable
+DST = ''
 SIZES = [16, 20, 24, 32, 40, 48, 64]
 
 
@@ -141,6 +141,9 @@ def png_encode(w, h, rgba):
 
 
 def main():
+    global SRC, DST
+    SRC = sys.argv[1]
+    DST = sys.argv[2]
     w, h, rgba = read_png(SRC)
     print('source: %dx%d' % (w, h))
 
@@ -166,4 +169,6 @@ def main():
     print('wrote %s with sizes %s' % (DST, ','.join(str(s) for s, _ in blobs)))
 
 
-main()
+# 允许作为模块 import（只取 read_png / scale_nn / png_encode 复用）
+if __name__ == '__main__':
+    main()

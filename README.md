@@ -1,12 +1,39 @@
-# wt-snow
+<p align="center">
+  <img src="docs/icon-128.png" width="96" height="96" alt="WT Snow" />
+</p>
 
-给 **Windows Terminal** 用的悬浮雪花覆盖层，附带一个 Dear ImGui 控制面板。
+<h1 align="center">WT Snow</h1>
 
-雪花不是画在终端里面，也不是全屏播放器：程序为每个 Windows Terminal 顶层窗口挂一个独立的
-`WS_EX_LAYERED` 叠加窗口，Z 序固定插在「该窗口紧邻上层」。因此终端被别的窗口盖住时，雪花同步被遮挡，
+<p align="center">
+  <b>给 Windows Terminal 的悬浮雪花覆盖层</b><br>
+  不置顶 · 不抢焦点 · 鼠标穿透 · 逐像素抗锯齿
+</p>
+
+<p align="center">
+  <a href="https://github.com/KornZebra/wt-snow/releases/latest"><img src="https://img.shields.io/github/v/release/KornZebra/wt-snow?style=for-the-badge&logo=github&label=release&labelColor=161b22&color=2ea043" alt="release"></a>
+  <a href="https://github.com/KornZebra/wt-snow/releases"><img src="https://img.shields.io/github/downloads/KornZebra/wt-snow/total?style=for-the-badge&logo=github&label=downloads&labelColor=161b22&color=2ea043" alt="downloads"></a>
+  <a href="https://github.com/KornZebra/wt-snow/stargazers"><img src="https://img.shields.io/github/stars/KornZebra/wt-snow?style=for-the-badge&logo=github&labelColor=161b22&color=e3b341" alt="stars"></a>
+  <a href="https://github.com/KornZebra/wt-snow/commits/master"><img src="https://img.shields.io/github/last-commit/KornZebra/wt-snow?style=for-the-badge&logo=git&labelColor=161b22" alt="last commit"></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Windows_10_%7C_11-0078D6?style=for-the-badge" alt="Windows 10 / 11">
+  <img src="https://img.shields.io/badge/C%2B%2B17-00599C?style=for-the-badge&logo=cplusplus&logoColor=white" alt="C++17">
+  <img src="https://img.shields.io/badge/MSVC-v143-5C2D91?style=for-the-badge" alt="MSVC v143">
+  <img src="https://img.shields.io/badge/Dear_ImGui-1.90.9-6C3FC5?style=for-the-badge" alt="Dear ImGui 1.90.9">
+  <img src="https://img.shields.io/badge/Direct3D_11-107C10?style=for-the-badge" alt="Direct3D 11">
+  <img src="https://img.shields.io/badge/Win32_API-37546B?style=for-the-badge" alt="Win32 API">
+</p>
+
+---
+
+雪花不是画在终端里面，也不是全屏播放器。程序为每个 Windows Terminal 顶层窗口挂一个独立的
+`WS_EX_LAYERED` 叠加窗口，Z 序固定插在「该窗口紧邻上层」——终端被别的窗口盖住时，雪花同步被遮挡，
 不会出现"全屏飘雪"的违和感。
 
-![snowman](app.png)
+## 目录
+
+- [功能](#功能) · [编译](#编译) · [使用](#使用) · [设置与排查](#设置与排查) · [已知限制](#已知限制)
 
 ---
 
@@ -106,7 +133,7 @@ build.bat
 产出 `wt_snow.exe`。`build.bat` 做的事按顺序是：
 
 1. 校验 `cl.exe` 是否在 PATH
-2. `rc /fo app.res app.rc` —— 编译图标资源
+2. `rc /fo app.res app.rc` —— 编译图标与版本资源
 3. `cl` 编译 `wt_snow.cpp` + 6 个 ImGui 源文件 + `app.res` 并链接
 
 ### 手动编译
@@ -136,7 +163,7 @@ cl /nologo /utf-8 /std:c++17 /EHsc /O2 /W3 /MT /DUNICODE /D_UNICODE ^
 | `/utf-8` | 源码是 UTF-8，不加会被按 GBK 解析，中文注释直接编译失败 |
 | `/MT` | 静态链接 CRT，分发单个 exe 即可 |
 | `/MANIFESTINPUT:wt_snow.manifest` | 嵌入 Per-Monitor V2 DPI 声明。**不能用 `#pragma comment(linker,...)` 传**，会报 LNK4229 且清单不生效 |
-| `app.res` | 图标资源。漏掉的话 exe 没有雪人图标 |
+| `app.res` | 图标与版本资源。漏掉的话 exe 没有雪人图标、属性里也没有版本号 |
 | `winmm.lib` | 老系统高精度定时器兜底需要 `timeBeginPeriod` |
 
 ### 重新生成图标
@@ -153,10 +180,11 @@ rc /nologo /fo app.res app.rc
 
 ## 使用
 
-1. 运行 `wt_snow.exe`。程序默认**只驻留托盘**，不弹窗口。
-2. 打开 Windows Terminal，雪花自动出现在终端窗口上。
-3. 左键点托盘图标（或按 `Ctrl+Alt+F12`）打开控制面板调参。
-4. `F12` 随时开关雪花；退出用托盘右键菜单。
+1. 从 [Releases](https://github.com/KornZebra/wt-snow/releases) 下载 `wt_snow.exe`，放到任意目录
+2. 直接运行。程序默认**只驻留托盘**，不弹窗口
+3. 打开 Windows Terminal，雪花自动出现在终端窗口上
+4. 左键点托盘图标（或按 `Ctrl+Alt+F12`）打开控制面板调参
+5. `F12` 随时开关雪花；退出用托盘右键菜单
 
 > **Windows 11 用户注意**：新注册的托盘图标默认被放进「隐藏的图标」溢出区。
 > 点任务栏右下角的 `^` 把雪人拖到可见区，或在
@@ -203,10 +231,11 @@ rc /nologo /fo app.res app.rc
 ```
 wt_snow.cpp            主程序（覆盖层 + ImGui 面板 + 托盘 + 设置持久化）
 wt_snow.manifest       Per-Monitor V2 DPI 声明
-app.rc / app.ico       图标资源
+app.rc / app.ico       图标与版本资源
 app.png                图标源图（16x16）
 build.bat              一键编译脚本
 tools/mkico.py         PNG -> 多尺寸 ICO 生成器（纯标准库）
+docs/                  README 用的大尺寸图标
 third_party/imgui/     Dear ImGui 1.90.9（MIT）
 ```
 
