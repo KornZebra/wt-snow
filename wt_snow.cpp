@@ -906,16 +906,32 @@ static void settings_load() {
 static void settings_save() {
     if (!g_settingsDirty) return;
 
-    reg_write_dword(L"Count",     (DWORD)g_set.count);
-    reg_write_dword(L"RadiusMin", (DWORD)(g_set.rMin * 100.0f + 0.5f));
-    reg_write_dword(L"RadiusMax", (DWORD)(g_set.rMax * 100.0f + 0.5f));
-    reg_write_dword(L"FallMin",   (DWORD)(g_set.fallMin * 10.0f + 0.5f));
-    reg_write_dword(L"FallMax",   (DWORD)(g_set.fallMax * 10.0f + 0.5f));
-    reg_write_dword(L"Opacity",   (DWORD)(g_set.opacity * 100.0f + 0.5f));
-    reg_write_dword(L"Fps",       (DWORD)g_set.fps);
-    reg_write_dword(L"HotkeyMod", (DWORD)g_set.hkMod);
-    reg_write_dword(L"HotkeyVk",  (DWORD)g_set.hkVk);
-    reg_write_dword(L"Enabled",   g_set.enabled ? 1u : 0u);
+    // 只在开始时开一次键，10 个值共用同一个句柄（原来每个值各开关一次）。
+    // 打开失败就保留脏标记，下次调用再重试，不会静默丢配置。
+    HKEY k = nullptr;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, REG_APP_KEY, 0, nullptr, 0,
+                        KEY_SET_VALUE, nullptr, &k, nullptr) != ERROR_SUCCESS) {
+        return;
+    }
+
+    struct Entry { const wchar_t* name; DWORD value; };
+    const Entry entries[] = {
+        { L"Count",     (DWORD)g_set.count },
+        { L"RadiusMin", (DWORD)(g_set.rMin * 100.0f + 0.5f) },
+        { L"RadiusMax", (DWORD)(g_set.rMax * 100.0f + 0.5f) },
+        { L"FallMin",   (DWORD)(g_set.fallMin * 10.0f + 0.5f) },
+        { L"FallMax",   (DWORD)(g_set.fallMax * 10.0f + 0.5f) },
+        { L"Opacity",   (DWORD)(g_set.opacity * 100.0f + 0.5f) },
+        { L"Fps",       (DWORD)g_set.fps },
+        { L"HotkeyMod", (DWORD)g_set.hkMod },
+        { L"HotkeyVk",  (DWORD)g_set.hkVk },
+        { L"Enabled",   g_set.enabled ? 1u : 0u },
+    };
+    for (int i = 0; i < (int)(sizeof(entries) / sizeof(entries[0])); ++i) {
+        RegSetValueExW(k, entries[i].name, 0, REG_DWORD,
+                       (const BYTE*)&entries[i].value, sizeof(DWORD));
+    }
+    RegCloseKey(k);
 
     g_settingsDirty = false;
 }
@@ -1318,6 +1334,13 @@ static void ui_draw_panel() {
     if (g_set.enabled != e0)                        g_settingsDirty = true;
     if (g_set.autostart != a0)                      g_settingsDirty = true;
     if (g_dirty)                                    g_settingsDirty = true;
+
+    // 编辑一提交就立刻落盘（滑块松开、复选框点击的那一刻）。
+    // 只在"没有控件处于激活态"时保存：拖动过程中每帧都写盘既浪费也没必要，
+    // 而松手即存可以保证进程随后被任务管理器结束、崩溃、断电都不会丢配置。
+    if (g_settingsDirty && !ImGui::IsAnyItemActive()) {
+        settings_save();
+    }
 }
 
 static void ui_render() {
@@ -1838,6 +1861,16 @@ static LRESULT CALLBACK host_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         }
         return 0;
     }
+
+    // 关机 / 注销 / 重启：系统会在广播这条消息后直接结束本进程，
+    // 走不到正常的消息循环退出路径，必须在这里先把设置落盘。
+    case WM_QUERYENDSESSION:
+        settings_save();
+        return TRUE;
+
+    case WM_ENDSESSION:
+        settings_save();
+        return 0;
 
     case WM_CLOSE:
         DestroyWindow(h);
