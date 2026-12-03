@@ -86,6 +86,12 @@
 - 面板与覆盖层完全解耦：覆盖层始终走 GDI，D3D 设备不参与雪花渲染。D3D 初始化失败时雪花照常工作。
 - 中文字体按 `msyh.ttc → simhei → simsun` 顺序探测，缺失则回退内置字体并把标签切换为英文。
 
+<p align="center">
+  <img src="docs/panel.png" width="440" alt="控制面板">
+  <br>
+  <sub>控制面板：雪花 / 动画 / 热键 / 系统四个分区，参数调整即时生效</sub>
+</p>
+
 ### 托盘与热键
 
 - 托盘图标为雪人；**左键单击**打开面板，右键菜单：打开主界面 / 开启雪花 / 关闭雪花 / 开机自启动 / 退出程序。
@@ -235,7 +241,8 @@ app.rc / app.ico       图标与版本资源
 app.png                图标源图（16x16）
 build.bat              一键编译脚本
 tools/mkico.py         PNG -> 多尺寸 ICO 生成器（纯标准库）
-docs/                  README 用的大尺寸图标
+tools/shot_window.py   窗口截图工具（ctypes GDI + PrintWindow）
+docs/                  README 用的大尺寸图标与界面截图
 third_party/imgui/     Dear ImGui 1.90.9（MIT）
 ```
 
