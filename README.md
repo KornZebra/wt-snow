@@ -119,6 +119,11 @@
 勾选后写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，值为带引号的完整 exe 路径。
 每次启动若自启已开启，会把路径刷新一次，程序移动目录后不会指向旧位置。
 
+只写 Run 键并不足以保证开机启动——任务管理器「启动」选项卡里被禁用过的条目，系统会在
+`Explorer\StartupApproved\Run` 下留一个 12 字节状态值（首字节 `0x02` 启用 / `0x03` 禁用）。
+只要那里标记为禁用，Run 键写得再对也不会被拉起。因此勾选时程序会**同时把该状态显式改写为启用**，
+取消勾选时把两者一起清除。写入完成后会立即回读校验，失败会在面板上红字提示。
+
 ### DPI 与依赖
 
 - Per-Monitor V2（manifest 优先，运行时 `SetProcessDpiAwarenessContext` 兜底）。
@@ -216,12 +221,15 @@ rc /nologo /fo app.res app.rc
 | `HotkeyMod` / `HotkeyVk` | 面板热键的修饰键位掩码与虚拟键码 |
 | `LastTrayOk` | **诊断用**：1 表示上次托盘注册成功，0 表示失败 |
 | `TrayHintShown` | 首次托盘提示是否已显示过 |
+| `LastStartAt` | **诊断用**：上次启动的 Unix 时间戳（秒） |
+| `StartCount` | **诊断用**：累计启动次数 |
 
 常见问题：
 
 | 现象 | 排查方向 |
 |---|---|
 | 托盘里找不到图标 | 先看 `LastTrayOk`。为 1 说明注册成功，去溢出区找；为 0 说明 shell 未就绪，重启程序即可（程序本身带重试） |
+| 勾了「开机自启动」但开机没启动 | 按顺序查三处：① `HKCU\...\Run\WtSnowOverlay` 是否存在；② `Explorer\StartupApproved\Run` 里同一名字的状态值首字节是否为 `0x02`（`0x03` 表示在任务管理器里被禁用）；③ `LastStartAt` 有无随重启更新——更新了说明程序被拉起过，没生效是运行期问题；没更新说明压根没被拉起 |
 | 雪花不出现 | 终端必须是 Windows Terminal（`WindowsTerminal.exe` / `wt.exe`）。cmd、PowerShell 控制台窗口不生效 |
 | 关闭面板后以为程序退出了 | 面板只隐藏不退出，从托盘菜单或热键唤回；退出走托盘右键「退出程序」 |
 | 高帧率下 CPU 偏高 | 这是整幅表面逐帧上传的固有成本，把帧率降到 45 左右平衡 |

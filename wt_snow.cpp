@@ -309,7 +309,7 @@ static void set_enabled(bool on);
 static void settings_apply_dirty();
 static void settings_save();
 static bool autostart_query();
-static void autostart_apply(bool on);
+static bool autostart_apply(bool on);
 static LRESULT CALLBACK host_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp);
 static bool register_classes();
 static void shutdown_all();
@@ -837,6 +837,8 @@ static void sync_overlay(Overlay* o) {
 #define REG_APP_KEY   L"Software\\WtSnowOverlay"
 #define REG_RUN_KEY   L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 #define REG_RUN_VALUE L"WtSnowOverlay"
+// 任务管理器"启动"选项卡的启用/禁用状态存放处
+#define REG_APPROVED_KEY L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run"
 
 static bool reg_read_dword(const wchar_t* name, DWORD* out) {
     DWORD type = 0, size = sizeof(DWORD), value = 0;
@@ -948,16 +950,44 @@ static bool autostart_query() {
 }
 
 // 写入形如 "C:\path\wt_snow.exe" 的带引号路径，避免安装路径含空格时启动失败
-static void autostart_apply(bool on) {
+// -----------------------------------------------------------------------------
+// 开机自启
+//   只写 HKCU\...\Run 是不够的：任务管理器「启动」选项卡里被关过的条目，系统会在
+//   Explorer\StartupApproved\Run 下留一个 12 字节状态值（首字节 0x02 启用 / 0x03 禁用）。
+//   只要那里是"禁用"，Run 键写得再对，开机也不会拉起程序——这正是"勾了却没自启动"
+//   最常见的成因。因此写入 Run 值的同时必须把该状态显式改写为"启用"。
+// -----------------------------------------------------------------------------
+static ULONGLONG g_autostartErrorAt = 0;   // 最近一次写失败的时刻，供 UI 提示
+
+static void autostart_set_approved(bool enabled) {
     HKEY k = nullptr;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, REG_RUN_KEY, 0, nullptr, 0,
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, REG_APPROVED_KEY, 0, nullptr, 0,
                         KEY_SET_VALUE, nullptr, &k, nullptr) != ERROR_SUCCESS)
         return;
+
+    if (enabled) {
+        BYTE data[12] = { 0x02 };          // 0x02 = 启用（其余字节为时间戳，置 0 即可）
+        RegSetValueExW(k, REG_RUN_VALUE, 0, REG_BINARY, data, sizeof(data));
+    } else {
+        RegDeleteValueW(k, REG_RUN_VALUE);  // 关掉时连状态一起清，避免残留"禁用"记录
+    }
+    RegCloseKey(k);
+}
+
+static bool autostart_apply(bool on) {
+    HKEY k = nullptr;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, REG_RUN_KEY, 0, nullptr, 0,
+                        KEY_SET_VALUE, nullptr, &k, nullptr) != ERROR_SUCCESS) {
+        g_autostartErrorAt = GetTickCount64();
+        return false;
+    }
+
+    bool ok = true;
 
     if (on) {
         wchar_t exe[MAX_PATH];
         const DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
-        if (n == 0 || n >= MAX_PATH) { RegCloseKey(k); return; }
+        if (n == 0 || n >= MAX_PATH) { RegCloseKey(k); g_autostartErrorAt = GetTickCount64(); return false; }
 
         wchar_t quoted[MAX_PATH + 4];
         size_t  j = 0;
@@ -966,12 +996,25 @@ static void autostart_apply(bool on) {
         quoted[j++] = L'"';
         quoted[j]   = 0;
 
-        RegSetValueExW(k, REG_RUN_VALUE, 0, REG_SZ,
-                       (const BYTE*)quoted, (DWORD)((j + 1) * sizeof(wchar_t)));
+        ok = RegSetValueExW(k, REG_RUN_VALUE, 0, REG_SZ,
+                            (const BYTE*)quoted, (DWORD)((j + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
+
+        if (ok) {
+            // 立刻回读校验：写失败时不再"静默成功"，UI 会亮红字
+            wchar_t back[MAX_PATH + 4];
+            DWORD   cb = sizeof(back);
+            ok = RegGetValueW(HKEY_CURRENT_USER, REG_RUN_KEY, REG_RUN_VALUE,
+                              RRF_RT_REG_SZ, nullptr, back, &cb) == ERROR_SUCCESS;
+        }
+        if (ok) autostart_set_approved(true);
     } else {
         RegDeleteValueW(k, REG_RUN_VALUE);
+        autostart_set_approved(false);
     }
     RegCloseKey(k);
+
+    if (!ok) g_autostartErrorAt = GetTickCount64();
+    return ok;
 }
 
 // =============================================================================
@@ -1277,6 +1320,11 @@ static void ui_draw_panel() {
     }
     if (ImGui::Checkbox(T("开机自启动", "Run at startup"), &g_set.autostart)) {
         autostart_apply(g_set.autostart);
+    }
+    if (g_autostartErrorAt && GetTickCount64() - g_autostartErrorAt < 4000) {
+        ImGui::TextColored(ImVec4(1.00f, 0.40f, 0.40f, 1.00f), "%s",
+                           T("写入自启动失败（权限或组策略限制）",
+                             "failed to write the startup entry"));
     }
 
     ImGui::PopItemWidth();
@@ -1946,6 +1994,23 @@ int APIENTRY wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     }
 
     settings_load();                 // 参数与自启状态来自注册表
+
+    // 诊断：记录本次启动时刻与累计启动次数。
+    // "开机没自启动"时，只要看 LastStartAt 有没有随重启更新，就能区分
+    // 是"根本没被拉起"还是"被拉起了但立刻退出"。
+    {
+        FILETIME ft;
+        GetSystemTimePreciseAsFileTime(&ft);
+        ULARGE_INTEGER u;
+        u.LowPart  = ft.dwLowDateTime;
+        u.HighPart = ft.dwHighDateTime;
+        const DWORD nowSec = (DWORD)(u.QuadPart / 10000000ULL - 11644473600ULL);
+
+        DWORD started = 0;
+        reg_read_dword(L"StartCount", &started);
+        reg_write_dword(L"StartCount",  started + 1);
+        reg_write_dword(L"LastStartAt", nowSec);
+    }
 
     // 程序被移动过时，把自启路径刷新为新位置，避免开机启动指向旧目录
     if (g_set.autostart) autostart_apply(true);
