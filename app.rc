@@ -1,0 +1,7 @@
+// =============================================================================
+//  app.rc - application icon resource
+//  101 is referenced from wt_snow.cpp as IDI_APP (tray icon, window icon,
+//  and the executable icon shown by Explorer / taskbar / Alt+Tab).
+//  app.ico is generated from app.png by tools/mkico.py (16/20/24/32/40/48/64).
+// =============================================================================
+101 ICON "app.ico"

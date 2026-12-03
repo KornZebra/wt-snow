@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- =========================================================================
+     wt_snow.manifest
+     Per-Monitor DPI Aware V2（Win11 多显示器 / 高缩放下的坐标对齐关键）
+
+     注意：<dpiAware>true/pm</dpiAware> 与 <dpiAwareness>PerMonitorV2,...</dpiAwareness>
+     必须同时存在。前者给 Win8.1 及更早系统兜底，后者只有 Win10 1703+ 才识别，
+     缺失 dpiAware 会导致旧系统按 System Aware 处理，出现坐标错位。
+     ========================================================================= -->
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"
+          xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">
+
+  <assemblyIdentity type="win32"
+                    name="WtSnowOverlay"
+                    version="1.0.0.0"
+                    processorArchitecture="*" />
+
+  <description>Windows Terminal snow overlay</description>
+
+  <!-- 以当前用户权限运行，不请求任何提权（WT 也是普通权限进程） -->
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
+    <security>
+      <requestedPrivileges>
+        <requestedExecutionLevel level="asInvoker" uiAccess="false" />
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
+
+  <!-- 声明支持的系统：{8e0f7a12-...} = Windows 10 / 11 -->
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
+    <application>
+      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}" />
+    </application>
+  </compatibility>
+
+  <asmv3:application>
+    <asmv3:windowsSettings>
+      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
+      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2, PerMonitor</dpiAwareness>
+      <!-- 允许长路径 / 不启用 UIA 隔离，避免被 WT 的无障碍机制干扰 -->
+      <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
+    </asmv3:windowsSettings>
+  </asmv3:application>
+
+</assembly>
