@@ -1,7 +1,33 @@
 // =============================================================================
-//  app.rc - application icon resource
+//  app.rc - application icon + version info
 //  101 is referenced from wt_snow.cpp as IDI_APP (tray icon, window icon,
 //  and the executable icon shown by Explorer / taskbar / Alt+Tab).
 //  app.ico is generated from app.png by tools/mkico.py (16/20/24/32/40/48/64).
 // =============================================================================
 101 ICON "app.ico"
+
+1 VERSIONINFO
+FILEVERSION     1,1,0,0
+PRODUCTVERSION  1,1,0,0
+FILEOS          0x40004L
+FILETYPE        0x1L
+{
+    BLOCK "StringFileInfo"
+    {
+        BLOCK "040904b0"
+        {
+            VALUE "CompanyName",      "KornZebra"
+            VALUE "FileDescription",  "WT Snow - snowfall overlay for Windows Terminal"
+            VALUE "FileVersion",      "1.1.0.0"
+            VALUE "InternalName",     "wt_snow"
+            VALUE "OriginalFilename", "wt_snow.exe"
+            VALUE "ProductName",      "WT Snow"
+            VALUE "ProductVersion",   "1.1.0.0"
+            VALUE "LegalCopyright",   "MIT License"
+        }
+    }
+    BLOCK "VarFileInfo"
+    {
+        VALUE "Translation", 0x409, 1200
+    }
+}
