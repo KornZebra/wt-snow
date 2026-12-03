@@ -7,8 +7,8 @@
 101 ICON "app.ico"
 
 1 VERSIONINFO
-FILEVERSION     1,1,1,0
-PRODUCTVERSION  1,1,1,0
+FILEVERSION     1,1,2,0
+PRODUCTVERSION  1,1,2,0
 FILEOS          0x40004L
 FILETYPE        0x1L
 {
@@ -18,11 +18,11 @@ FILETYPE        0x1L
         {
             VALUE "CompanyName",      "KornZebra"
             VALUE "FileDescription",  "WT Snow - snowfall overlay for Windows Terminal"
-            VALUE "FileVersion",      "1.1.1.0"
+            VALUE "FileVersion",      "1.1.2.0"
             VALUE "InternalName",     "wt_snow"
             VALUE "OriginalFilename", "wt_snow.exe"
             VALUE "ProductName",      "WT Snow"
-            VALUE "ProductVersion",   "1.1.1.0"
+            VALUE "ProductVersion",   "1.1.2.0"
             VALUE "LegalCopyright",   "MIT License"
         }
     }
